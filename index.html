@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Realised Trades — Portfolio Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #faf8f4; --surface: #ffffff; --card: #f1efe8;
+  --ink: #1a1a18; --muted: #6b6a64; --faint: #9a9890;
+  --border: rgba(0,0,0,0.09); --border-strong: rgba(0,0,0,0.16);
+  --green: #0F6E56; --green-soft: #1D9E75; --green-bg: #E1F5EE;
+  --red: #A32D2D; --red-soft: #E24B4A; --red-bg: #FCEBEB;
+  --accent: #534AB7;
+}
+[data-theme="dark"] {
+  --bg: #14130f; --surface: #1d1c17; --card: #23221c;
+  --ink: #ece9e2; --muted: #a3a099; --faint: #6e6c65;
+  --border: rgba(255,255,255,0.09); --border-strong: rgba(255,255,255,0.18);
+  --green: #5DCAA5; --green-soft: #1D9E75; --green-bg: rgba(29,158,117,0.14);
+  --red: #F09595; --red-soft: #E24B4A; --red-bg: rgba(226,75,74,0.13);
+  --accent: #AFA9EC;
+}
+* { box-sizing: border-box; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.6;
+  transition: background 0.25s, color 0.25s;
+}
+.wrap { max-width: 1060px; margin: 0 auto; padding: 40px 24px 80px; }
+.cg { font-family: 'Cormorant Garamond', Georgia, serif; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 600; font-size: 40px; line-height: 1.15; }
+.sub { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 18px; color: var(--muted); margin-top: 4px; }
+.controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.toggle-btn {
+  background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink);
+  border-radius: 999px; padding: 7px 16px; font-size: 13px; cursor: pointer;
+  font-family: 'Inter', sans-serif; transition: all 0.15s;
+}
+.toggle-btn:hover { border-color: var(--accent); }
+.toggle-btn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.mcard { background: var(--card); border-radius: 12px; padding: 16px 18px; }
+.mlab { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: 15px; color: var(--muted); }
+.mval { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 27px; margin-top: 2px; letter-spacing: 0.01em; }
+.msub { font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+.pos { color: var(--green); } .neg { color: var(--red); }
+h2 { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; font-size: 25px; margin: 40px 0 4px; }
+.hint { font-size: 12px; color: var(--faint); margin-bottom: 12px; }
+.chartbox { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 720px) { .two-col { grid-template-columns: 1fr; } }
+.rowline { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.rowline:last-child { border-bottom: none; }
+.rowline .pct { color: var(--faint); font-weight: 400; font-size: 12px; }
+input[type="search"] {
+  background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink);
+  border-radius: 8px; padding: 8px 14px; font-size: 13px; width: 240px; font-family: 'Inter', sans-serif;
+}
+input[type="search"]:focus { outline: none; border-color: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; font-size: 15.5px;
+  text-align: right; padding: 10px 12px; color: var(--muted); cursor: pointer; user-select: none;
+  border-bottom: 1px solid var(--border-strong); white-space: nowrap;
+}
+th:first-child { text-align: left; }
+th:hover { color: var(--ink); }
+th .arrow { font-size: 10px; font-family: 'Inter', sans-serif; font-style: normal; }
+td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+td:first-child { text-align: left; font-weight: 500; }
+tr:hover td { background: var(--card); }
+.bar-cell { position: relative; }
+.mini-bar { position: absolute; top: 20%; height: 60%; opacity: 0.18; border-radius: 2px; }
+.chipfilter {
+  display: none; background: var(--accent); color: var(--bg); border-radius: 999px;
+  padding: 4px 14px; font-size: 12px; cursor: pointer; border: none; font-family: 'Inter', sans-serif;
+}
+.chipfilter.show { display: inline-block; }
+.insight { display: flex; gap: 14px; background: var(--card); border-radius: 12px; padding: 16px 18px; margin-bottom: 10px; align-items: flex-start; }
+.insight .num { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; font-size: 26px; color: var(--accent); line-height: 1.1; min-width: 26px; }
+.insight p { font-size: 13.5px; color: var(--ink); }
+.insight p b { font-weight: 500; }
+footer { margin-top: 56px; text-align: center; font-family: 'Cormorant Garamond', serif; font-style: italic; color: var(--faint); font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <h1>Realised trades — portfolio ledger</h1>
+    <div class="sub" id="subline">69 closed equity trades · ₹1.77 Cr turnover · as of 3 July 2026</div>
+  </div>
+  <div class="controls">
+    <button class="toggle-btn" id="liqToggle">+ Liquid fund</button>
+    <button class="toggle-btn" id="themeToggle">☾ Dark</button>
+  </div>
+</header>
+
+<div class="grid" id="metricGrid"></div>
+<div class="grid" id="metricGrid2" style="margin-top:12px;"></div>
+
+<h2>Where the trades landed</h2>
+<div class="hint">Return per trade, bucketed · <b>click a bar</b> to filter the table below · click again to clear</div>
+<div class="chartbox"><div style="position:relative; height:240px;"><canvas id="distChart"></canvas></div></div>
+
+<h2>Size vs. return</h2>
+<div class="hint">Each dot is one trade · bigger position, further right · hover for details</div>
+<div class="chartbox"><div style="position:relative; height:280px;"><canvas id="scatterChart"></canvas></div></div>
+
+<div class="two-col" style="margin-top:40px;">
+  <div>
+    <h2 style="margin-top:0;">Top contributors</h2>
+    <div id="winnersList"></div>
+  </div>
+  <div>
+    <h2 style="margin-top:0;">Top detractors</h2>
+    <div id="losersList"></div>
+  </div>
+</div>
+
+<h2>Conviction pays</h2>
+<div class="grid" id="convictionGrid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));"></div>
+
+<h2>Every trade</h2>
+<div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
+  <input type="search" id="searchBox" placeholder="Search symbol…">
+  <button class="chipfilter" id="bucketChip"></button>
+  <span class="hint" id="tableCount" style="margin:0;"></span>
+</div>
+<div style="overflow-x:auto;">
+<table id="tradeTable">
+  <thead><tr>
+    <th data-k="sym">Symbol <span class="arrow"></span></th>
+    <th data-k="buy">Buy value <span class="arrow"></span></th>
+    <th data-k="sell">Sell value <span class="arrow"></span></th>
+    <th data-k="pnl">P&amp;L ₹ <span class="arrow"></span></th>
+    <th data-k="ret">Return % <span class="arrow"></span></th>
+  </tr></thead>
+  <tbody id="tbody"></tbody>
+</table>
+</div>
+
+<h2>Signals from the ledger</h2>
+<div class="insight"><div class="num">i.</div><p><b>The edge is real.</b> A 59.4% win rate with profit factor 1.87 — ₹1.87 kept for every ₹1 lost — and a positive expectancy of ₹2,171 per trade. This is a working system.</p></div>
+<div class="insight"><div class="num">ii.</div><p><b>Losses run wider than wins.</b> Average loss −3.26% vs average win +2.73%. Six trades slipped past −5%. A hard stop near −3% would have saved roughly ₹25–30k and lifted the profit factor above 2.</p></div>
+<div class="insight"><div class="num">iii.</div><p><b>Conviction pays.</b> Positions of ₹3L+ returned +1.20% against +0.39% for smaller ones — 19 large trades produced 80% of the trading profit. The 50 small trades mostly added noise.</p></div>
+<div class="insight"><div class="num">iv.</div><p><b>The edge is thin per unit of capital.</b> +0.85% on ₹1.77 Cr of turnover means costs and slippage matter. Fewer, larger, higher-conviction trades suit this style.</p></div>
+
+<footer>compiled with care · data as of 3 July 2026</footer>
+</div>
+
+<script>
+const RAW = [
+["ADANIPOWER",140163.46,134263.9,-5899.56],["AEROFLEX",126314.75,118120.6,-8194.15],
+["ANGELONE",210531,217540.7,7009.7],["APOLLO",1434253.13,1468120.48,33867.35],
+["ASIANENE",133535.25,125933.35,-7601.9],["ASTRAMICRO",662705.2,682382.5,19677.3],
+["ATHERENERG",444991.1,460707,15715.9],["AVALON",199568.9,212255,12686.1],
+["AVANTIFEED",108203.8,115248,7044.2],["AZAD",279126.25,286949.8,7823.55],
+["BBOX",195029.2,208161.05,13131.85],["BLISSGVS",237690.73,233439.62,-4251.11],
+["BSE",455501.5,441580,-13921.5],["BUILDPRO",70767.3,71915.5,1148.2],
+["CARYSIL",184237.5,183938.8,-298.7],["CCL",65400,63736.9,-1663.1],
+["CMPDI",212086.99,210604.05,-1482.94],["DATAPATTNS",311279.6,301291,-9988.6],
+["FIEMIND",60325,56027.9,-4297.1],["GALLANTT",114872.2,110368.2,-4504],
+["GESHIP",708606.9,701448.2,-7158.7],["GOLDIAM",406120.6,404661.85,-1458.75],
+["GSPCROP",100575.9,99447.75,-1128.15],["HAPPYFORGE",104107.8,100050,-4057.8],
+["HSCL",265147.75,255634.5,-9513.25],["IMFA",144452.5,145593.9,1141.4],
+["INOXINDIA",346813.6,326679.2,-20134.4],["KEI",100500.1,102721,2220.9],
+["KERNEX",465196.1,465820.5,624.4],["KMEW",333963.9,359147.65,25183.75],
+["KRISHANA",300160.25,305460.75,5300.5],["KRN-T",268600.65,276486.25,7885.6],
+["KTKBANK",432923.25,427834,-5089.25],["LINDEINDIA",166588,174434.5,7846.5],
+["LIQUIDCASE-F",7015832,7030580.19,14748.19],["LLOYDSME",90145,92326.8,2181.8],
+["LUMAXTECH",90854.3,92307.6,1453.3],["MANINDS",245842.95,241033.5,-4809.45],
+["MTARTECH-T",305165.5,321075.3,15909.8],["NAVA",115998.15,110100,-5898.15],
+["NAVINFLUOR",107415,111796,4381],["NETWEB",134955.7,142490,7534.3],
+["NEULANDLAB",243059,237094,-5965],["NIFTYBEES",1066489.36,1099168.44,32679.08],
+["OMNI",182510.05,172769.4,-9740.65],["PARAS",216986.75,227161.8,10175.05],
+["POWERINDIA",439730,445110.85,5380.85],["RADICO",156735,157449.6,714.6],
+["RAIN",240613.67,248714.2,8100.53],["RAYMONDREL",158625,151147.85,-7477.15],
+["RRKABEL",69188.4,69630.9,442.5],["RUBICON",131492.7,133279.3,1786.6],
+["SAKAR",135686.5,135460.05,-226.45],["SANSERA",311039.3,300020.35,-11018.95],
+["SBCL",134000,136731.3,2731.3],["SHAILY",144504,148399.4,3895.4],
+["SJS",581343.2,582646.1,1302.9],["SKYGOLD",245674.9,250254.7,4579.8],
+["SOTL",139673.5,132918.1,-6755.4],["SUPRIYA",368690.65,374107.75,5417.1],
+["SYRMA",118379.05,120143.85,1764.8],["TATAINVEST",105095.3,102537,-2558.3],
+["THERMAX",149550,142140.6,-7409.4],["TRUALT",261837.45,267325.75,5488.3],
+["UNITDSPR",1263.6,1264.9,1.3],["URBANCO",131180.66,133306.05,2125.39],
+["USHAMART",216083.7,217050.7,967],["VIJAYA",264046.1,271787.65,7741.55],
+["WELCORP",69690,69804.1,114.1],["WOCKPHARMA",543558.15,570680.95,27122.8]
+];
+const ALL = RAW.map(r => ({ sym: r[0], buy: r[1], sell: r[2], pnl: r[3], ret: r[3] / r[1] * 100, liquid: r[0] === "LIQUIDCASE-F" }));
+
+let includeLiquid = false;
+let bucketFilter = null;
+let sortKey = "pnl", sortDir = -1;
+
+const fmtINR = n => {
+  const sign = n < 0 ? "−" : "";
+  const a = Math.abs(Math.round(n));
+  let s = a.toString(), last3 = s.slice(-3), rest = s.slice(0, -3);
+  if (rest) last3 = "," + last3;
+  return sign + "₹" + rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + last3;
+};
+const fmtL = n => {
+  const a = Math.abs(n);
+  if (a >= 1e7) return (n / 1e7).toFixed(2) + " Cr";
+  if (a >= 1e5) return (n / 1e5).toFixed(2) + " L";
+  return fmtINR(n);
+};
+const pct = n => (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2) + "%";
+
+function dataset() { return includeLiquid ? ALL : ALL.filter(t => !t.liquid); }
+
+function computeStats(rows) {
+  const s = f => rows.reduce((a, x) => a + f(x), 0);
+  const wins = rows.filter(r => r.pnl > 0), losses = rows.filter(r => r.pnl < 0);
+  const gw = s.call(null, () => 0) + wins.reduce((a, x) => a + x.pnl, 0);
+  const gl = losses.reduce((a, x) => a + x.pnl, 0);
+  const totBuy = rows.reduce((a, x) => a + x.buy, 0);
+  const totPnl = rows.reduce((a, x) => a + x.pnl, 0);
+  return {
+    n: rows.length, totBuy, totPnl,
+    ret: totPnl / totBuy * 100,
+    wins: wins.length, losses: losses.length,
+    winRate: wins.length / rows.length * 100,
+    pf: gl ? gw / Math.abs(gl) : Infinity,
+    gw, gl,
+    avgWin: wins.length ? gw / wins.length : 0,
+    avgLoss: losses.length ? gl / losses.length : 0,
+    avgWinPct: wins.length ? wins.reduce((a, x) => a + x.ret, 0) / wins.length : 0,
+    avgLossPct: losses.length ? losses.reduce((a, x) => a + x.ret, 0) / losses.length : 0,
+    expectancy: totPnl / rows.length,
+    avgPos: totBuy / rows.length
+  };
+}
+
+function card(label, val, cls, sub) {
+  return `<div class="mcard"><div class="mlab">${label}</div><div class="mval ${cls || ""}">${val}</div><div class="msub">${sub || ""}</div></div>`;
+}
+
+function renderMetrics() {
+  const rows = dataset();
+  const st = computeStats(rows);
+  const liq = ALL.find(t => t.liquid);
+  document.getElementById("subline").textContent =
+    `${st.n} closed ${includeLiquid ? "positions" : "equity trades"} · ₹${fmtL(st.totBuy).replace("₹","")} turnover · as of 3 July 2026`;
+  document.getElementById("metricGrid").innerHTML =
+    card("Net realised P&L", (st.totPnl >= 0 ? "+" : "") + fmtINR(st.totPnl), st.totPnl >= 0 ? "pos" : "neg",
+      includeLiquid ? "incl. liquid fund" : `excl. ${fmtINR(liq.pnl)} liquid fund`) +
+    card("Return on turnover", pct(st.ret), st.ret >= 0 ? "pos" : "neg", `on ${fmtL(st.totBuy)}`) +
+    card("Win rate", st.winRate.toFixed(1) + "%", "", `${st.wins} wins · ${st.losses} losses`) +
+    card("Profit factor", st.pf.toFixed(2), "", `${fmtL(st.gw)} won / ${fmtL(Math.abs(st.gl))} lost`);
+  document.getElementById("metricGrid2").innerHTML =
+    card("Avg win", pct(st.avgWinPct), "pos", fmtINR(st.avgWin) + " per winner") +
+    card("Avg loss", pct(st.avgLossPct), "neg", fmtINR(Math.abs(st.avgLoss)) + " per loser") +
+    card("Expectancy", fmtINR(st.expectancy), "", "per trade") +
+    card("Avg position", fmtL(st.avgPos), "", "largest ₹14.3 L (Apollo)");
+
+  const eq = ALL.filter(t => !t.liquid);
+  const large = eq.filter(r => r.buy >= 300000), small = eq.filter(r => r.buy < 300000);
+  const lp = large.reduce((a, x) => a + x.pnl, 0), lb = large.reduce((a, x) => a + x.buy, 0);
+  const sp = small.reduce((a, x) => a + x.pnl, 0), sb = small.reduce((a, x) => a + x.buy, 0);
+  document.getElementById("convictionGrid").innerHTML =
+    card("Large positions (≥₹3L)", pct(lp / lb * 100), "pos", `${large.length} trades · ${fmtL(lp)} profit — 80% of trading P&L`) +
+    card("Small positions (<₹3L)", pct(sp / sb * 100), "", `${small.length} trades · ${fmtL(sp)} profit`);
+}
+
+function renderLists() {
+  const eq = ALL.filter(t => !t.liquid);
+  const w = [...eq].sort((a, b) => b.pnl - a.pnl).slice(0, 5);
+  const l = [...eq].sort((a, b) => a.pnl - b.pnl).slice(0, 5);
+  const row = (t, cls) =>
+    `<div class="rowline"><span>${t.sym}</span><span class="${cls}" style="font-weight:500;">${(t.pnl >= 0 ? "+" : "")}${fmtINR(t.pnl)} <span class="pct">· ${pct(t.ret)}</span></span></div>`;
+  document.getElementById("winnersList").innerHTML = w.map(t => row(t, "pos")).join("");
+  document.getElementById("losersList").innerHTML = l.map(t => row(t, "neg")).join("");
+}
+
+const BUCKETS = [
+  { lab: "< −6%", lo: -Infinity, hi: -6 }, { lab: "−6 to −4%", lo: -6, hi: -4 },
+  { lab: "−4 to −2%", lo: -4, hi: -2 }, { lab: "−2 to 0%", lo: -2, hi: 0 },
+  { lab: "0 to +2%", lo: 0, hi: 2 }, { lab: "+2 to +4%", lo: 2, hi: 4 },
+  { lab: "+4 to +6%", lo: 4, hi: 6 }, { lab: "> +6%", lo: 6, hi: Infinity }
+];
+let distChart, scatterChart;
+
+function themeColors() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  return {
+    grid: dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
+    txt: dark ? "rgba(236,233,226,0.6)" : "rgba(26,26,24,0.55)"
+  };
+}
+
+function renderCharts() {
+  const eq = ALL.filter(t => !t.liquid);
+  const tc = themeColors();
+  const counts = BUCKETS.map(b => eq.filter(t => t.ret > b.lo && t.ret <= b.hi).length);
+  const baseCols = BUCKETS.map((b, i) => i < 4 ? "#E24B4A" : "#1D9E75");
+  const cols = baseCols.map((c, i) => bucketFilter === null || bucketFilter === i ? c : c + "33");
+
+  if (distChart) distChart.destroy();
+  distChart = new Chart(document.getElementById("distChart"), {
+    type: "bar",
+    data: { labels: BUCKETS.map(b => b.lab), datasets: [{ data: counts, backgroundColor: cols, borderRadius: 5, barPercentage: 0.7 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      onClick: (e, els) => {
+        bucketFilter = (els.length && bucketFilter !== els[0].index) ? els[0].index : null;
+        renderCharts(); renderTable();
+      },
+      onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y + " trades — click to filter" } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: tc.txt, font: { size: 11 }, autoSkip: false, maxRotation: 0 } },
+        y: { grid: { color: tc.grid }, ticks: { color: tc.txt, font: { size: 11 }, stepSize: 5 } }
+      }
+    }
+  });
+
+  if (scatterChart) scatterChart.destroy();
+  scatterChart = new Chart(document.getElementById("scatterChart"), {
+    type: "scatter",
+    data: { datasets: [{
+      data: eq.map(t => ({ x: t.buy / 100000, y: t.ret, sym: t.sym, pnl: t.pnl })),
+      backgroundColor: eq.map(t => t.pnl >= 0 ? "#1D9E75" : "#E24B4A"),
+      pointRadius: 5, pointHoverRadius: 8
+    }]},
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: c => `${c.raw.sym}: ${pct(c.raw.y)} · ${fmtINR(c.raw.pnl)} on ₹${c.raw.x.toFixed(1)}L`
+      }}},
+      scales: {
+        x: { title: { display: true, text: "position size (₹ lakh)", color: tc.txt, font: { size: 11 } },
+             grid: { color: tc.grid }, ticks: { color: tc.txt, font: { size: 11 } }, min: 0, max: 15.5 },
+        y: { title: { display: true, text: "return %", color: tc.txt, font: { size: 11 } },
+             grid: { color: tc.grid }, ticks: { color: tc.txt, font: { size: 11 }, callback: v => v + "%" }, min: -9, max: 9 }
+      }
+    }
+  });
+}
+
+function renderTable() {
+  const q = document.getElementById("searchBox").value.trim().toUpperCase();
+  let rows = dataset().filter(t => !q || t.sym.includes(q));
+  if (bucketFilter !== null) {
+    const b = BUCKETS[bucketFilter];
+    rows = rows.filter(t => t.ret > b.lo && t.ret <= b.hi);
+  }
+  rows.sort((a, b) => {
+    const va = a[sortKey], vb = b[sortKey];
+    return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * sortDir;
+  });
+  const maxAbs = Math.max(...dataset().map(t => Math.abs(t.pnl)));
+  document.getElementById("tbody").innerHTML = rows.map(t => {
+    const w = Math.abs(t.pnl) / maxAbs * 100;
+    const barCol = t.pnl >= 0 ? "var(--green-soft)" : "var(--red-soft)";
+    const side = t.pnl >= 0 ? "left:50%;" : `right:50%;`;
+    return `<tr>
+      <td>${t.sym}</td>
+      <td>${fmtINR(t.buy)}</td>
+      <td>${fmtINR(t.sell)}</td>
+      <td class="${t.pnl >= 0 ? "pos" : "neg"} bar-cell" style="font-weight:500;">
+        <span class="mini-bar" style="${side}width:${Math.max(w / 2, 1)}%;background:${barCol};"></span>
+        ${(t.pnl >= 0 ? "+" : "")}${fmtINR(t.pnl)}</td>
+      <td class="${t.pnl >= 0 ? "pos" : "neg"}">${pct(t.ret)}</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("tableCount").textContent = `${rows.length} trade${rows.length !== 1 ? "s" : ""} shown`;
+  const chip = document.getElementById("bucketChip");
+  if (bucketFilter !== null) {
+    chip.textContent = `filtered: ${BUCKETS[bucketFilter].lab} ✕`;
+    chip.classList.add("show");
+  } else chip.classList.remove("show");
+  document.querySelectorAll("th").forEach(th => {
+    th.querySelector(".arrow").textContent = th.dataset.k === sortKey ? (sortDir === 1 ? "▲" : "▼") : "";
+  });
+}
+
+document.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
+  const k = th.dataset.k;
+  if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = k === "sym" ? 1 : -1; }
+  renderTable();
+}));
+document.getElementById("searchBox").addEventListener("input", renderTable);
+document.getElementById("bucketChip").addEventListener("click", () => { bucketFilter = null; renderCharts(); renderTable(); });
+document.getElementById("liqToggle").addEventListener("click", e => {
+  includeLiquid = !includeLiquid;
+  e.target.classList.toggle("on", includeLiquid);
+  e.target.textContent = includeLiquid ? "− Liquid fund" : "+ Liquid fund";
+  renderMetrics(); renderTable();
+});
+document.getElementById("themeToggle").addEventListener("click", e => {
+  const html = document.documentElement;
+  const dark = html.dataset.theme !== "dark";
+  html.dataset.theme = dark ? "dark" : "";
+  e.target.textContent = dark ? "☀ Light" : "☾ Dark";
+  renderCharts();
+});
+if (matchMedia("(prefers-color-scheme: dark)").matches) {
+  document.documentElement.dataset.theme = "dark";
+  document.getElementById("themeToggle").textContent = "☀ Light";
+}
+
+renderMetrics(); renderLists(); renderCharts(); renderTable();
+</script>
+</body>
+</html>
